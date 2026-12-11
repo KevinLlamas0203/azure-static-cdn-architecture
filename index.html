@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Defensa en profundidad: solo se ejecutan scripts propios; las imágenes vienen del mismo origen (Front Door) o del Blob con SAS -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://*.blob.core.windows.net; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>StreamMetrics | Dashboard analítico</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="layout">
+    <header class="header">
+      <nav class="topnav" aria-label="Navegación principal">
+        <a class="brand" href="#">StreamMetrics</a>
+        <ul class="topnav__links">
+          <li><a href="#metricas">Métricas</a></li>
+          <li><a href="#multimedia">Multimedia</a></li>
+          <li><a href="#seguridad">Seguridad DOM</a></li>
+        </ul>
+        <p class="topnav__user">Sesión: <span id="usuario-actual">cargando…</span></p>
+      </nav>
+    </header>
+
+    <aside class="sidebar" aria-label="Clientes">
+      <h2 class="sidebar__title">Clientes</h2>
+      <ul class="sidebar__list" id="lista-clientes"></ul>
+      <p class="sidebar__status">Última actualización: <time id="ultima-actualizacion">—</time></p>
+    </aside>
+
+    <main class="content">
+      <section id="metricas" aria-labelledby="titulo-metricas">
+        <h1 id="titulo-metricas">Monitoreo en tiempo real</h1>
+        <div class="cards" id="tarjetas"></div>
+      </section>
+
+      <section id="multimedia" class="panel" aria-labelledby="titulo-multimedia">
+        <h2 id="titulo-multimedia">Topología servida desde el contenedor privado <code>media</code></h2>
+        <figure class="media">
+          <img id="img-topologia" src="/media/topologia.png" alt="Diagrama de topología de StreamMetrics" width="800" height="450">
+          <figcaption id="estado-imagen">Cargando imagen a través de Azure Front Door…</figcaption>
+        </figure>
+      </section>
+
+      <section id="seguridad" class="panel" aria-labelledby="titulo-seguridad">
+        <h2 id="titulo-seguridad">Prueba de inyección DOM (XSS)</h2>
+        <form class="xss-form" id="form-xss">
+          <label for="entrada-xss">Texto a inyectar</label>
+          <input id="entrada-xss" name="entrada" type="text" autocomplete="off"
+                 value="&lt;script&gt;alert('xss')&lt;/script&gt;&lt;img src=x onerror=alert(1)&gt;">
+          <button type="submit">Inyectar con textContent</button>
+        </form>
+        <p class="xss-output">Resultado renderizado: <output id="salida-xss" for="entrada-xss"></output></p>
+        <p class="xss-output">Nodos hijos creados en el destino: <strong id="nodos-xss">0</strong></p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>StreamMetrics · Arquitectura estática en Azure Blob Storage + Azure Front Door</p>
+      <p id="anio"></p>
+    </footer>
+  </div>
+</body>
+</html>
