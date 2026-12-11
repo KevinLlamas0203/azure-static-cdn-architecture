@@ -1,0 +1,184 @@
+/* ===== Variables ===== */
+:root {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-2: #273449;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --ok: #4ade80;
+  --warn: #facc15;
+  --radius: 12px;
+  --gap: 1rem;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+a { color: var(--accent); text-decoration: none; }
+code { background: var(--surface-2); padding: 0 .3rem; border-radius: 4px; }
+
+/* ===== Layout general: CSS Grid (bidimensional) ===== */
+.layout {
+  display: grid;
+  min-height: 100vh;
+  grid-template-columns: 240px 1fr;           /* 2 columnas */
+  grid-template-rows: auto 1fr auto;          /* 3 filas */
+  grid-template-areas:
+    "header  header"
+    "sidebar content"
+    "footer  footer";
+  gap: var(--gap);
+  padding: var(--gap);
+}
+
+.header  { grid-area: header; }
+.sidebar { grid-area: sidebar; }
+.content { grid-area: content; }
+.footer  { grid-area: footer; }
+
+.header, .sidebar, .footer, .panel {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: var(--gap);
+}
+
+/* ===== Navegación: Flexbox (unidimensional, eje horizontal) ===== */
+.topnav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+.brand { font-weight: 700; font-size: 1.25rem; color: var(--text); }
+.topnav__links {
+  display: flex;
+  gap: 1.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.topnav__user { margin: 0; color: var(--muted); }
+.topnav__user span { color: var(--text); font-weight: 600; }
+
+/* ===== Sidebar ===== */
+.sidebar__title { margin-top: 0; font-size: 1rem; color: var(--muted); }
+.sidebar__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+.sidebar__list li {
+  display: flex;
+  justify-content: space-between;
+  background: var(--surface-2);
+  padding: .5rem .75rem;
+  border-radius: 8px;
+}
+.sidebar__status { color: var(--muted); font-size: .85rem; }
+
+/* ===== Contenido ===== */
+.content {
+  display: grid;
+  gap: var(--gap);
+  align-content: start;
+}
+.content h1 { margin: 0 0 .75rem; font-size: 1.5rem; }
+.panel h2 { margin-top: 0; font-size: 1.1rem; }
+
+/* ===== Tarjetas de métricas: Flexbox (fila que se envuelve) ===== */
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+.card {
+  flex: 1 1 180px;
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+  background: var(--surface);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: var(--gap);
+}
+.card__label { color: var(--muted); font-size: .85rem; }
+.card__value { font-size: 1.75rem; font-weight: 700; }
+.card__trend--up { color: var(--ok); }
+.card__trend--down { color: var(--warn); }
+
+/* ===== Multimedia ===== */
+.media { margin: 0; }
+.media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.media figcaption { color: var(--muted); font-size: .9rem; margin-top: .5rem; }
+
+/* ===== Formulario XSS: Flexbox ===== */
+.xss-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.xss-form label { flex-basis: 100%; color: var(--muted); }
+.xss-form input {
+  flex: 1 1 320px;
+  padding: .6rem;
+  border-radius: 8px;
+  border: 1px solid var(--surface-2);
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-monospace, monospace;
+}
+.xss-form button {
+  padding: .6rem 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+  cursor: pointer;
+}
+.xss-output output {
+  font-family: ui-monospace, monospace;
+  color: var(--warn);
+  word-break: break-all;
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: .85rem;
+}
+.footer p { margin: 0; }
+
+/* ===== Responsivo: el Grid pasa a una sola columna ===== */
+@media (max-width: 768px) {
+  .layout {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "header"
+      "content"
+      "sidebar"
+      "footer";
+  }
+  .topnav__links { flex-wrap: wrap; }
+}
