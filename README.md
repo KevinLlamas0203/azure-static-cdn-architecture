@@ -1,6 +1,19 @@
 # azure-static-cdn-architecture
 
-Dashboard estático **StreamMetrics** desplegado en Azure con dos cuentas de almacenamiento y una red de entrega de contenido (Azure Front Door Standard) con HTTPS. Los archivos multimedia viven en un contenedor privado y solo se sirven a través de la CDN o con un token SAS de solo lectura.
+Dashboard estático **StreamMetrics** desplegado en Azure con dos cuentas de almacenamiento y HTTPS. Los archivos multimedia viven en un contenedor privado y se sirven con un token SAS de solo lectura (Opción A). La CDN (Opción B, Azure Front Door) quedó diseñada y configurada, pero Azure no permite crearla en una suscripción de prueba gratis.
+
+## Estado real del despliegue (10/12/2026)
+
+| Recurso | Estado |
+|---|---|
+| Grupo de recursos `rg-practica-cdn` (East US) | Creado |
+| `stmediaapp230110`, contenedor `media` privado con `topologia.png` | Creado. Acceso directo: **403 PublicAccessNotPermitted** |
+| `stfrontendapp230110`, sitio estático en `$web` | Creado: https://stfrontendapp230110.z13.web.core.windows.net/ |
+| Token SAS de solo lectura para `topologia.png` | Generado (permiso `r`, solo HTTPS, 8 horas). Respuesta **200** con la imagen |
+| Proveedor `Microsoft.Cdn` | Registrado |
+| Azure Front Door Standard `afd-practica-cdn` | **No se pudo crear.** El despliegue falló con `BadRequest: Free Trial and Student account is forbidden for Azure Frontdoor resources.` |
+
+Todo se hizo desde el portal de Azure, porque Cloud Shell no inició en esta cuenta. Los comandos de la sección 3 son el equivalente en Azure CLI.
 
 > **Nota sobre el servicio de CDN:** la guía menciona "Azure CDN". Desde el 15 de agosto de 2025 Azure CDN clásico (Microsoft) ya no permite crear perfiles nuevos y se retira el 30 de septiembre de 2027; Azure CDN de Akamai se retiró el 31 de octubre de 2023. Por eso esta práctica usa **Azure Front Door Standard**, que es el servicio de CDN vigente de Microsoft (endpoint `*.azurefd.net`, caché en el borde, HTTPS administrado).
 
@@ -16,7 +29,7 @@ Dashboard estático **StreamMetrics** desplegado en Azure con dos cuentas de alm
           ┌───────────────────────┴───────────────────────┐
           ▼                                               ▼
 ┌──────────────────────────┐            ┌─────────────────────────────────┐
-│ stfrontendapp001         │            │ stmediaapp001                   │
+│ stfrontendapp230110         │            │ stmediaapp230110                   │
 │ Sitio estático ($web)    │            │ Contenedor "media" (privado)    │
 │ index.html, styles.css,  │            │ topologia.png                   │
 │ script.js                │            │ Acceso público de blobs: OFF    │
@@ -25,14 +38,15 @@ Dashboard estático **StreamMetrics** desplegado en Azure con dos cuentas de alm
                                         │ "Storage Blob Data Reader"      │
                                         └─────────────────────────────────┘
    Acceso directo al blob sin token ──────────────▶ 403 PublicAccessNotPermitted
-   Acceso con SAS de solo lectura (Opción A) ─────▶ 200 OK
+   Acceso con SAS de solo lectura (Opción A) ─────▶ 200 OK  (desplegado)
+   Front Door (Opción B) ───────────────────────────▶ diseñado, bloqueado en Free Trial
 ```
 
 | Recurso | Función | Seguridad |
 |---|---|---|
-| `stfrontendapp001` | Hospeda el sitio estático en `$web` | Solo HTTPS, TLS 1.2 |
-| `stmediaapp001` | Guarda la multimedia en el contenedor `media` | Acceso público deshabilitado, contenedor privado |
-| Front Door Standard | CDN con caché y HTTPS | Redirección HTTP→HTTPS, origen privado con identidad administrada (Opción B) |
+| `stfrontendapp230110` | Hospeda el sitio estático en `$web` | Solo HTTPS, TLS 1.2 |
+| `stmediaapp230110` | Guarda la multimedia en el contenedor `media` | Acceso público deshabilitado, contenedor privado |
+| Front Door Standard (no desplegado) | CDN con caché y HTTPS | Redirección HTTP→HTTPS, origen privado con identidad administrada (Opción B) |
 | Token SAS | Acceso temporal de solo lectura a un blob (Opción A) | Permiso `r`, expiración corta, solo HTTPS |
 
 ## 2. Estructura del repositorio
@@ -54,10 +68,10 @@ Variables usadas en todos los comandos:
 ```bash
 RG=rg-practica-cdn
 LOC=eastus
-ST_MEDIA=stmediaapp001
-ST_WEB=stfrontendapp001
+ST_MEDIA=stmediaapp230110
+ST_WEB=stfrontendapp230110
 AFD=afd-practica-cdn
-EP=streammetrics
+EP=streammetrics-kll
 ```
 
 ### 3.1 Grupo de recursos
@@ -96,13 +110,21 @@ az storage blob upload-batch --account-name $ST_WEB -d '$web' -s . \
 ### 3.4 Opción A: token SAS de solo lectura
 
 ```bash
-EXP=$(date -u -d "+2 hours" '+%Y-%m-%dT%H:%MZ')
+EXP=$(date -u -d "+8 hours" '+%Y-%m-%dT%H:%MZ')
 SAS=$(az storage blob generate-sas --account-name $ST_MEDIA -c media -n topologia.png \
   --permissions r --expiry $EXP --https-only --as-user --auth-mode login -o tsv)
 echo "https://$ST_MEDIA.blob.core.windows.net/media/topologia.png?$SAS"
 ```
 
-### 3.5 Opción B: Front Door con origen privado
+En el portal: cuenta `stmediaapp230110` > Contenedores > `media` > menú de `topologia.png` > **Generate SAS** > Signing method *Account key*, Permissions *Read*, Allowed protocols *HTTPS only* > **Generate SAS token and URL**. La URL queda así (firma oculta):
+
+```
+https://stmediaapp230110.blob.core.windows.net/media/topologia.png?sp=r&st=2026-12-11T05:11:10Z&se=2026-12-11T13:26:10Z&spr=https&sv=2026-02-06&sr=b&sig=<oculto>
+```
+
+### 3.5 Opción B: Front Door con origen privado (no desplegable en Free Trial)
+
+> En esta suscripción de prueba gratis el portal valida el formulario ("Validation passed"), pero el despliegue `Microsoft.AFDX` falla con `Free Trial and Student account is forbidden for Azure Frontdoor resources.` Se necesita una suscripción de pago por uso. Los comandos quedan como referencia.
 
 ```bash
 az afd profile create -g $RG --profile-name $AFD --sku Standard_AzureFrontDoor
@@ -168,12 +190,22 @@ az group delete --name $RG --yes --no-wait
 
 | # | Prueba | Comando o acción | Resultado esperado |
 |---|---|---|---|
-| 1 | Acceso directo al blob privado | `curl -I https://stmediaapp001.blob.core.windows.net/media/topologia.png` | `403` (PublicAccessNotPermitted) |
+| 1 | Acceso directo al blob privado | `curl -I https://stmediaapp230110.blob.core.windows.net/media/topologia.png` | `403` (PublicAccessNotPermitted) |
 | 2 | Acceso con SAS | `curl -I "<url>?<sas>"` | `200 OK` |
 | 3 | Imagen vía CDN | `curl -I https://<endpoint>.azurefd.net/media/topologia.png` | `200 OK` |
 | 4 | Redirección a HTTPS | `curl -I http://<endpoint>.azurefd.net/` | `307/308` hacia `https://` |
 | 5 | Caché en el borde | Repetir la prueba 3 dos veces | `X-Cache: TCP_MISS` y luego `TCP_HIT`, con cabecera `Cache-Control` |
 | 6 | XSS | Enviar la carga en "Seguridad DOM" | Se muestra como texto y no aparece ninguna alerta |
+
+### Resultados obtenidos
+
+| # | Resultado |
+|---|---|
+| 1 | **Pasó.** El navegador recibió el XML de error `PublicAccessNotPermitted` (403). |
+| 2 | **Pasó.** La URL con SAS abrió `topologia.png` (1600×900). |
+| 3 a 5 | **No se pudieron ejecutar**: Azure no permite Front Door en la prueba gratis. En una suscripción de pago la primera petición devolvería `X-Cache: TCP_MISS` (la CDN va al origen) y la segunda `TCP_HIT` (la sirve desde el borde), siempre que `Cache-Control` permita guardar la respuesta. |
+| 6 | **Pasó.** La carga aparece como texto en el sitio estático y el contador marca 0 nodos hijos creados. |
+| Extra | El sitio en `$web` carga sin la imagen, porque la ruta `/media/` solo existe detrás de Front Door. Es el comportamiento esperado sin CDN. |
 
 ## 6. Preguntas de análisis
 
@@ -190,6 +222,6 @@ Reduce la latencia porque sirve el contenido desde el punto de presencia más ce
 
 **L1.** La práctica muestra que un sitio estático puede ser seguro sin servidor de aplicaciones si se combinan bien almacenamiento privado, identidades y una CDN.
 
-**L2.** La parte más delicada fue el acceso a la multimedia: deshabilitar el acceso público rompe la imagen hasta que Front Door recibe su identidad y el rol de lectura, así que el orden de los pasos importa.
+**L2.** La parte más delicada fue el acceso a la multimedia: deshabilitar el acceso público rompe la imagen hasta que se usa un SAS o Front Door recibe su identidad y el rol de lectura. Además, las suscripciones de prueba gratis no permiten crear Front Door, así que en la práctica el SAS fue la única forma de servir el archivo privado sin costo.
 
 **L3.** Como mejora quedaría usar un dominio propio con certificado administrado, reglas de WAF (disponibles en Premium) y automatizar todo el despliegue con Bicep o GitHub Actions.
